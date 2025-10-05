@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Science Review Quiz</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for a modern app feel */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+        }
+        .quiz-card {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transition: transform 0.3s ease-in-out;
+        }
+        .quiz-card:hover {
+            transform: translateY(-2px);
+        }
+        .answer-btn {
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .answer-btn:hover:not(:disabled) {
+            background-color: #5a67d8; /* Darker Indigo on hover */
+            transform: scale(1.02);
+        }
+        /* New/Updated color scheme for feedback */
+        .correct {
+            background-color: #48bb78 !important; /* Green 500 */
+            color: white !important;
+            border-color: #38a169 !important;
+        }
+        .incorrect {
+            background-color: #f56565 !important; /* Red 500 */
+            color: white !important;
+            border-color: #e53e3e !important;
+        }
+        /* Style for the FIB input */
+        #fillInBlankInput:disabled {
+            background-color: #e2e8f0;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center">
+
+    <div id="quiz-container" class="w-full max-w-lg bg-white quiz-card rounded-xl p-6 md:p-10">
+
+        <!-- 1. Start Screen -->
+        <div id="start-screen" class="text-center p-6">
+            <h2 class="text-3xl font-bold text-indigo-600 mb-6">Select a Quiz Category</h2>
+            <p class="text-gray-600 mb-8">Choose a question type to start your review.</p>
+            <div class="space-y-4">
+                <button onclick="startQuiz('mc')" 
+                        class="answer-btn w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg">
+                    Multiple Choice Questions
+                </button>
+                <button onclick="startQuiz('tf')" 
+                        class="answer-btn w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg">
+                    True or False Questions
+                </button>
+                <button onclick="startQuiz('fib')" 
+                        class="answer-btn w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg">
+                    Fill in the Blanks
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Quiz Game Interface (Initially Hidden) -->
+        <div id="quiz-game" class="hidden">
+            <!-- Header: Progress & Score -->
+            <div class="flex justify-between items-center mb-6 border-b pb-4">
+                <div id="progress" class="text-sm font-semibold text-indigo-600">
+                    Question 1 / 15
+                </div>
+                <div id="score" class="text-lg font-bold text-gray-800">
+                    Score: 0
+                </div>
+            </div>
+
+            <!-- Question Area -->
+            <div id="question-area">
+                <p id="question-text" class="text-xl font-medium mb-8 text-gray-700">
+                    Loading question...
+                </p>
+                
+                <!-- Dynamic Answer Options Area -->
+                <div id="answer-options" class="space-y-4">
+                    <!-- Answer buttons/inputs will be injected here -->
+                </div>
+
+                <!-- Feedback and Next Button -->
+                <div class="mt-8 pt-4 border-t flex justify-between items-center">
+                    <!-- Adjusted class for better visibility -->
+                    <p id="feedback" class="text-sm font-semibold min-h-6"></p> 
+                    <button id="next-button" onclick="nextQuestion()" disabled
+                            class="bg-gray-400 text-white font-semibold py-2 px-6 rounded-lg answer-btn disabled:opacity-50">
+                        Next
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 3. Results Screen (Initially Hidden) -->
+        <div id="results-screen" class="hidden text-center p-6">
+            <h2 class="text-3xl font-bold text-indigo-600 mb-4">Quiz Complete! 🎉</h2>
+            <p class="text-xl text-gray-700 mb-6">You answered <span id="final-score" class="font-extrabold text-green-500"></span> questions correctly out of <span id="total-questions"></span>.</p>
+            <p id="result-message" class="text-lg font-medium mb-8"></p>
+            <button onclick="resetQuiz()" 
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-8 rounded-lg answer-btn">
+                Play Again
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- QUIZ DATA (115 Total Questions) ---
+        const allQuizData = [
+            // --- Section 1: Sense Organs, Skin, and Umami (MC) ---
+            { type: 'mc', question: 'Which part of the eye is a dark hole at the center of your eye?', options: ['Cornea', 'Iris', 'Pupil', 'Lens'], answer: 'Pupil' },
+            { type: 'mc', question: 'What are the two folds of skin and muscle that can be closed?', options: ['Eyelashes', 'Eyelids', 'Retina', 'Nostrils'], answer: 'Eyelids' },
+            { type: 'mc', question: 'Which part of the ear contains the hammer, the anvil, and the stirrup?', options: ['Outer ear region', 'Middle ear region', 'Inner ear region', 'Ear canal'], answer: 'Middle ear region' },
+            { type: 'mc', question: 'What is the clear layer of the eye that covers the pupil and the iris?', options: ['Retina', 'Eyelid', 'Cornea', 'Lens'], answer: 'Cornea' },
+            { type: 'mc', question: 'Which layer of the skin is the outer layer that you see and touch?', options: ['Dermis', 'Epidermis', 'Skin pores', 'Cilia'], answer: 'Epidermis' },
+            { type: 'mc', question: 'The layer of the skin that contains oil gland, hair roots, blood vessels, and nerve endings is the:', options: ['Epidermis', 'Skin pore', 'Dermis', 'Retina'], answer: 'Dermis' },
+            { type: 'mc', question: 'What are the tiny hairs found at the edge of the eyelids?', options: ['Cilia', 'Eyelashes', 'Taste buds', 'Eyelids'], answer: 'Eyelashes' },
+            { type: 'mc', question: 'Which part of the eye appears colored and controls the size of the pupil?', options: ['Cornea', 'Iris', 'Lens', 'Retina'], answer: 'Iris' },
+            { type: 'mc', question: 'What is the innermost layer of the eye, which is a screen-like part?', options: ['Pupil', 'Iris', 'Lens', 'Retina'], answer: 'Retina' },
+            { type: 'mc', question: 'The part of the eye that focuses the light rays onto the retina is the:', options: ['Pupil', 'Iris', 'Lens', 'Cornea'], answer: 'Lens' },
+            { type: 'mc', question: 'The inner ear region is filled with fluid and contains which spiral-shaped tube?', options: ['Eardrum', 'Ear canal', 'Cochlea', 'Anvil'], answer: 'Cochlea' },
+            { type: 'mc', question: 'What is the space in the nose that is lined with tiny hairs called cilia?', options: ['Nostrils', 'Outer region', 'Nasal cavity', 'Tongue'], answer: 'Nasal cavity' },
+            { type: 'mc', question: 'Which structures contain clusters of cells that are responsible for the sense of taste?', options: ['Nostrils', 'Papillae', 'Taste buds', 'Taste receptors'], answer: 'Taste buds' },
+            { type: 'mc', question: 'What is the fifth flavor that can be detected in parmesan cheese and mushrooms?', options: ['Sweet', 'Salty', 'Umami', 'Sour'], answer: 'Umami' },
+            { type: 'mc', question: 'Tiny openings on the skin through which perspiration passes are called:', options: ['Oil glands', 'Hair roots', 'Skin pores', 'Blood vessels'], answer: 'Skin pores' },
+            { type: 'mc', question: 'Temperature is defined as the:', options: ['Density of an object', 'Weight of the air', 'Hotness or coldness of a body or of the surroundings', 'Amount of light in the surroundings'], answer: 'Hotness or coldness of a body or of the surroundings' },
+            
+            // --- Section 1: Sense Organs, Skin, and Umami (TF) ---
+            { type: 'tf', question: 'The Middle ear region is filled with fluid where sound is actually heard.', answer: false },
+            { type: 'tf', question: 'The Iris controls the amount of light that enters the eye by adjusting the size of the Pupil.', answer: true },
+            { type: 'tf', question: 'The Epidermis is the layer of the skin under the Dermis.', answer: false },
+            { type: 'tf', question: 'Eyelids are short hairs found at the edge of the eyelids.', answer: false },
+            { type: 'tf', question: 'Umami is a flavor that can be detected in ripe tomatoes.', answer: true },
+            { type: 'tf', question: 'The Dermis contains skin pores through which perspiration passes.', answer: false },
+            { type: 'tf', question: 'The two openings through which the air enters the nose are called the Nasal cavity.', answer: false },
+            { type: 'tf', question: 'The Lens is the part of the eye that appears colored.', answer: false },
+            { type: 'tf', question: 'Sound waves travel through the ear canal in the Outer ear region.', answer: true },
+            { type: 'tf', question: 'The Retina is the innermost layer of the eye.', answer: true },
+            { type: 'tf', question: 'The amount of light that enters the eye is controlled by the Cornea.', answer: false },
+
+            // --- Section 1: Sense Organs, Skin, and Umami (FIB) ---
+            { type: 'fib', question: '________ are short hairs found at the edge of the eyelids. (Eyelashes, Cilia, Eyelids)', answer: 'EYELASHES' },
+            { type: 'fib', question: 'The **Lens** focuses light rays on a screen-like part called the ________. (Cornea, Retina, Iris)', answer: 'RETINA' },
+            { type: 'fib', question: 'The **Outer ear region** contains ear canal through which sound waves travel, and the ________. (Cochlea, Eardrum, Anvil)', answer: 'EARDRUM' },
+            { type: 'fib', question: 'The **Inner ear region** is filled with **fluid**, the **cochlea**, a spiral tube where ________ is actually heard. (Light, Sound, Odor)', answer: 'SOUND' },
+            { type: 'fib', question: '**Nostrils** are two ________ through which the air enters. (Openings, Cavities, Tubes)', answer: 'OPENINGS' },
+            { type: 'fib', question: 'The **Nasal cavity** is a space that is lined with tiny hairs called ________. (Eyelashes, Cilia, Nostrils)', answer: 'CILIA' },
+            { type: 'fib', question: '**Taste buds** contain clusters of cells that are responsible for the sense of ________. (Smell, Taste, Hearing)', answer: 'TASTE' },
+            { type: 'fib', question: '**Umami** is the fifth flavor that can be detected in ripe **tomatoes**, **parmesan cheese**, cured **ham**, **meat**, and ________. (Onion, Mushroom, Pepper)', answer: 'MUSHROOM' },
+            { type: 'fib', question: '________ is the outer covering of the body. (Epidermis, Dermis, Skin)', answer: 'SKIN' },
+            { type: 'fib', question: '**Epidermis** is the outer layer of the skin that you ________ and **touch**. (Hear, See, Smell)', answer: 'SEE' },
+            { type: 'fib', question: 'The **Dermis** is the layer of the skin under the **Epidermis**. It contains **oil gland**, **hair roots**, **blood vessels**, and ________. (Skin pores, Nerve endings, Eyelashes)', answer: 'NERVE ENDINGS' },
+            { type: 'fib', question: '________ is the hotness or coldness of a body or of the surroundings. (Temperature, Pressure, Volume)', answer: 'TEMPERATURE' },
+
+            // --- Section 2: Physical Properties of Matter (MC) ---
+            { type: 'mc', question: 'Which physical property describes things as having a soft, hard, rough, or smooth quality?', options: ['Luster', 'Taste', 'Texture', 'Hardness'], answer: 'Texture' },
+            { type: 'mc', question: 'Materials that shine like metals and glass are said to have:', options: ['Elasticity', 'Hardness', 'Luster', 'Volume'], answer: 'Luster' },
+            { type: 'mc', question: 'The amount of matter in an object is called:', options: ['Volume', 'Mass', 'Elasticity', 'Density'], answer: 'Mass' },
+            { type: 'mc', question: 'The ability of materials to be stretched or compressed is known as:', options: ['Hardness', 'Luster', 'Elasticity', 'Volume'], answer: 'Elasticity' },
+            { type: 'mc', question: 'Which property is described by the classifications sweet, bitter, sour, or salty?', options: ['Odor', 'Texture', 'Taste', 'Color'], answer: 'Taste' },
+            { type: 'mc', question: 'The property of matter that may be hard like wood, metal, and stone is:', options: ['Elasticity', 'Mass', 'Hardness', 'Volume'], answer: 'Hardness' },
+            { type: 'mc', question: 'Which property describes that things can be big and small, or have different colors?', options: ['Odor', 'Luster', 'Size and color', 'Texture'], answer: 'Size and color' },
+            { type: 'mc', question: 'The amount of space an object occupies is known as:', options: ['Mass', 'Volume', 'Elasticity', 'Hardness'], answer: 'Volume' },
+            { type: 'mc', question: 'Which materials have different smells, some pleasant and others unpleasant?', options: ['Luster', 'Odor', 'Taste', 'Texture'], answer: 'Odor' },
+
+            // --- Section 2: Physical Properties of Matter (TF) ---
+            { type: 'tf', question: 'Mass and Volume are two terms that describe the same physical property.', answer: false },
+            { type: 'tf', question: 'A stone is an example of a material with high Elasticity.', answer: false },
+            { type: 'tf', question: 'You can taste the Texture of an object with your tongue.', answer: false },
+            { type: 'tf', question: 'Materials that shine are described as having Hardness.', answer: false },
+            { type: 'tf', question: 'All materials have different sizes and colors.', answer: true },
+            { type: 'tf', question: 'Materials that can be stretched are demonstrating Luster.', answer: false },
+            { type: 'tf', question: 'If something is bitter, it is describing its Odor.', answer: false },
+            { type: 'tf', question: 'Wood and metal are used as examples to describe the property of Hardness.', answer: true },
+
+            // --- Section 2: Physical Properties of Matter (FIB) ---
+            { type: 'fib', question: '**Texture** is the property that describes a thing as being **soft**, **hard**, **rough** or ________. (Shiny, Smooth, Salty)', answer: 'SMOOTH' },
+            { type: 'fib', question: '**Taste** is what you can detect with your **tongue** if it is **sweet**, **bitter**, **sour** or ________. (Rough, Salty, Hard)', answer: 'SALTY' },
+            { type: 'fib', question: '**Odor** describes different smells, where some are **pleasant** others are ________. (Hard, Unpleasant, Soft)', answer: 'UNPLEASANT' },
+            { type: 'fib', question: '**Hardness** is the property where some materials may be **hard** like **wood**, **metal**, and ________. (Glass, Stone, Rubber)', answer: 'STONE' },
+            { type: 'fib', question: '**Luster** describes materials that ________ like metals and glass. (Compress, Shine, Stretch)', answer: 'SHINE' },
+            { type: 'fib', question: '**Elasticity** is the property of materials that can be **stretched** or ________. (Touched, Compressed, Dissolved)', answer: 'COMPRESSED' },
+            { type: 'fib', question: '________ is the amount of matter in an object. (Volume, Mass, Density)', answer: 'MASS' },
+            { type: 'fib', question: '________ is the amount of space an object occupies. (Mass, Volume, Luster)', answer: 'VOLUME' },
+            { type: 'fib', question: '**Mass** and **Volume** are two fundamental physical properties of ________. (Texture, Matter, Color)', answer: 'MATTER' },
+
+            // --- Section 3 & 4: Living Things & Classification (MC) ---
+            { type: 'mc', question: 'Which is a characteristic of Living things?', options: ['Do not need food or water', 'Cannot move on their own', 'Grow and breathe to stay alive', 'Are not alive'], answer: 'Grow and breathe to stay alive' },
+            { type: 'mc', question: 'Which is a characteristic of Non-Living things?', options: ['Cannot move on their own', 'Need food, water, air, and shelter', 'Grow and breathe', 'Include plants and animals'], answer: 'Cannot move on their own' },
+            { type: 'mc', question: 'Animals that eat only meat are classified as:', options: ['Herbivores', 'Omnivores', 'Carnivores', 'Mammals'], answer: 'Carnivores' },
+            { type: 'mc', question: 'Which group includes meat eaters like the lion, tiger, and crocodile?', options: ['Omnivores', 'Herbivores', 'Carnivores', 'Reptiles'], answer: 'Carnivores' },
+            { type: 'mc', question: 'Animals that eat plants, such as the horse, goat, and cow, are classified as:', options: ['Carnivores', 'Omnivores', 'Herbivores', 'Amphibians'], answer: 'Herbivores' },
+            { type: 'mc', question: 'Animals that can eat both plants and meat, like dogs and pigs, are classified as:', options: ['Herbivores', 'Carnivores', 'Omnivores', 'Mammals'], answer: 'Omnivores' },
+            { type: 'mc', question: 'What four essential resources do animals need?', options: ['Wood, stone, food, and water', 'Food, water, air, and shelter', 'Scales, feathers, lungs, and gills', 'Sun, water, soil, and shelter'], answer: 'Food, water, air, and shelter' },
+            { type: 'mc', question: 'Animals that have mammary glands and are also called warm blooded animals are:', options: ['Birds', 'Reptiles', 'Mammals', 'Amphibians'], answer: 'Mammals' },
+            { type: 'mc', question: 'Animals that have feathers, two legs, and two wings are:', options: ['Mammals', 'Birds', 'Reptiles', 'Amphibians'], answer: 'Birds' },
+            { type: 'mc', question: 'Which class of animal starts life in water and moves onto land when it becomes adult?', options: ['Mammals', 'Birds', 'Amphibians', 'Reptiles'], answer: 'Amphibians' },
+            { type: 'mc', question: 'Animals with dry skin covered with scales and that have lungs are:', options: ['Mammals', 'Birds', 'Amphibians', 'Reptiles'], answer: 'Reptiles' },
+            { type: 'mc', question: 'A penguin and an ostrich are examples of which type of animal?', options: ['Mammal', 'Bird that cannot fly', 'Amphibian', 'Reptile'], answer: 'Bird that cannot fly' },
+            { type: 'mc', question: 'Plants that live on land and can be found in different places like the garden, forest, and desert are called:', options: ['Aquatic plants', 'Terrestrial plants', 'Aerial plants', 'Sea grass'], answer: 'Terrestrial plants' },
+            { type: 'mc', question: 'Plants that live in water like sea grass, lotus, and kangkong are called:', options: ['Aerial plants', 'Terrestrial plants', 'Aquatic plants', 'Desert plants'], answer: 'Aquatic plants' },
+            { type: 'mc', question: 'Plants that do not need soil to grow and are suspended in the air, like cattleya and orchids, are called:', options: ['Terrestrial plants', 'Aquatic plants', 'Aerial plants', 'Shrubs'], answer: 'Aerial plants' },
+            { type: 'mc', question: 'Which animal is an example of an Aquatic animal?', options: ['Horse', 'Deer', 'Shark', 'Pig'], answer: 'Shark' },
+            { type: 'mc', question: 'Terrestrial animals live on land. Which animal is an example of a Terrestrial animal?', options: ['Dolphin', 'Octopus', 'Cow', 'Jellyfish'], answer: 'Cow' },
+
+            // --- Section 3 & 4: Living Things & Classification (TF) ---
+            { type: 'tf', question: 'Non-Living things need food and water to survive.', answer: false },
+            { type: 'tf', question: 'Living things cannot move on their own.', answer: false },
+            { type: 'tf', question: 'Plants are classified as Living things.', answer: true },
+            { type: 'tf', question: 'A pig is an example of an Herbivore.', answer: false },
+            { type: 'tf', question: 'All meat eaters are called Omnivores.', answer: false },
+            { type: 'tf', question: 'A crocodile is a Carnivore.', answer: true },
+            { type: 'tf', question: 'Animals need food, water, air, and shelter to survive.', answer: true },
+            { type: 'tf', question: 'Giraffes are classified as Carnivores.', answer: false },
+            { type: 'tf', question: 'Mammals are also called cold blooded animals.', answer: false },
+            { type: 'tf', question: 'All animals that have feathers can fly.', answer: false },
+            { type: 'tf', question: 'Amphibians live only in water throughout their entire lives.', answer: false },
+            { type: 'tf', question: 'Reptiles have lungs because they live mostly on land.', answer: true },
+            { type: 'tf', question: 'Terrestrial plants like cactus can be found in the desert.', answer: true },
+            { type: 'tf', question: 'A fern is an example of an Aquatic plant.', answer: false },
+            { type: 'tf', question: 'Sea horse, octopus, and jellyfish are examples of Aquatic animals.', answer: true },
+            { type: 'tf', question: 'Aerial plants require rich soil to grow properly.', answer: false },
+            { type: 'tf', question: 'The deer and the goat are examples of Aquatic animals.', answer: false },
+
+            // --- Section 3 & 4: Living Things & Classification (FIB) ---
+            { type: 'fib', question: '**Living things** are things that **grow** and **breathe** to stay alive like **plants** and ________. (Rocks, Animals, Water)', answer: 'ANIMALS' },
+            { type: 'fib', question: '**Non-Living things** are things that are not ________. (Growing, Alive, Moving)', answer: 'ALIVE' },
+            { type: 'fib', question: '**Carnivores** are **meat eaters** like the **lion**, **tiger**, and ________. (Horse, Crocodile, Pig)', answer: 'CROCODILE' },
+            { type: 'fib', question: '**Herbivores** are **plant eaters** like the **horse**, **goat**, **cow**, and ________. (Tiger, Giraffe, Dog)', answer: 'GIRAFFE' },
+            { type: 'fib', question: '**Omnivores** are animals that can eat both **plants** and ________. (Grass, Meat, Soil)', answer: 'MEAT' },
+            { type: 'fib', question: 'Animals need **food**, **water**, **air**, and ________. (Shelter, Clothes, Fire)', answer: 'SHELTER' },
+            { type: 'fib', question: 'The **Classification of animals** according to their food to eat includes **Carnivores**, **Herbivores**, and ________. (Mammals, Omnivores, Reptiles)', answer: 'OMNIVORES' },
+            { type: 'fib', question: '**Mammals** are animals that have **mammary glands**, they are also called ________. (Cold blooded animals, Warm blooded animals, Plant eaters)', answer: 'WARM BLOODED ANIMALS' },
+            { type: 'fib', question: '**Birds** are animals that have **feathers**, **two legs** and ________. (Four legs, Two wings, No wings)', answer: 'TWO WINGS' },
+            { type: 'fib', question: '**Amphibians** are animals that start life in **water** and move onto ________ when they become adult. (Air, Land, Trees)', answer: 'LAND' },
+            { type: 'fib', question: '**Reptiles** are animals with **dry skin** covered with ________. (Feathers, Scales, Fur)', answer: 'SCALES' },
+            { type: 'fib', question: '**Terrestrial plants** live on **land**, can find them in different places like **garden**, **forest** and **desert** like **cactus**, **shrubs**, and ________. (Lotus, Trees, Water lily)', answer: 'TREES' },
+            { type: 'fib', question: '**Aquatic** plants live in **water** like **sea grass**, **lotus**, **water lily**, and ________. (Cattleya, Kangkong, Fern)', answer: 'KANGKONG' },
+            { type: 'fib', question: '**Aerial plants** are plants that do not need **soil** to **grow** and are suspended in the **air** like **cattleya**, **fern**, and ________. (Lotus, Orchids, Cactus)', answer: 'ORCHIDS' },
+            { type: 'fib', question: '**Terrestrial animals** live on **land** like **cow**, **horse**, **pig**, **cat**, **dog**, **deer**, **goat**, and ________.', answer: 'CAT' },
+            { type: 'fib', question: '**Aquatic animals** live in **water** like **dolphin**, **shark**, **fish**, **jellyfish**, **sea horse**, **octopus**, and ________.', answer: 'FISH' },
+        ];
+
+        // --- GLOBAL STATE ---
+        let currentQuizData = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let answered = false;
+        let totalQuestions = 0;
+
+        // --- DOM REFERENCES ---
+        const startScreenEl = document.getElementById('start-screen');
+        const quizGameEl = document.getElementById('quiz-game');
+        const questionTextEl = document.getElementById('question-text');
+        const answerOptionsEl = document.getElementById('answer-options');
+        const nextButtonEl = document.getElementById('next-button');
+        const feedbackEl = document.getElementById('feedback');
+        const progressEl = document.getElementById('progress');
+        const scoreEl = document.getElementById('score');
+        const resultsScreenEl = document.getElementById('results-screen');
+
+        // --- INITIAL SETUP ---
+        document.addEventListener('DOMContentLoaded', resetQuiz);
+
+        /**
+         * Resets the quiz state and returns the user to the category selection screen.
+         */
+        function resetQuiz() {
+            // Reset quiz metrics
+            currentQuestionIndex = 0;
+            score = 0;
+            answered = false;
+            currentQuizData = [];
+
+            // Show start screen, hide game and results screens
+            startScreenEl.classList.remove('hidden');
+            quizGameEl.classList.add('hidden');
+            resultsScreenEl.classList.add('hidden');
+            
+            // Reset header display
+            scoreEl.textContent = 'Score: 0';
+            progressEl.textContent = 'Select a Category';
+            feedbackEl.textContent = ''; // Clear feedback when resetting
+        }
+
+        function startQuiz(category) {
+            // Filter the full dataset based on the chosen category type
+            currentQuizData = allQuizData.filter(q => q.type === category);
+            totalQuestions = currentQuizData.length;
+
+            if (totalQuestions === 0) {
+                feedbackEl.textContent = 'No questions found for this category!';
+                feedbackEl.className = 'text-sm font-semibold text-red-600 h-5';
+                return;
+            }
+
+            // Shuffle the questions for variety
+            currentQuizData = currentQuizData.sort(() => Math.random() - 0.5);
+
+            // Hide start screen and show game screen
+            startScreenEl.classList.add('hidden');
+            quizGameEl.classList.remove('hidden');
+
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= totalQuestions) {
+                showResults();
+                return;
+            }
+
+            answered = false;
+            nextButtonEl.disabled = true;
+            nextButtonEl.classList.add('bg-gray-400');
+            nextButtonEl.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+            
+            // Reset feedback display
+            feedbackEl.textContent = '';
+            feedbackEl.className = 'text-sm font-semibold min-h-6'; // Reset styling
+            
+            answerOptionsEl.innerHTML = '';
+            
+            const q = currentQuizData[currentQuestionIndex];
+
+            // Update Header
+            progressEl.textContent = `Question ${currentQuestionIndex + 1} / ${totalQuestions}`;
+            scoreEl.textContent = `Score: ${score}`;
+            questionTextEl.textContent = q.question.replace(/__+/g, '______'); // Show blanks for FIB visually
+
+            // Render based on question type
+            switch (q.type) {
+                case 'mc':
+                    // Shuffle options for MC questions
+                    const shuffledOptions = q.options.sort(() => Math.random() - 0.5);
+                    shuffledOptions.forEach(option => {
+                        const button = createButton(option, 'mc');
+                        answerOptionsEl.appendChild(button);
+                    });
+                    break;
+                case 'tf':
+                    ['True', 'False'].forEach(option => {
+                        const button = createButton(option, 'tf');
+                        answerOptionsEl.appendChild(button);
+                    });
+                    break;
+                case 'fib':
+                    // Create text input and submit button for Fill in the Blank
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.id = 'fillInBlankInput';
+                    input.placeholder = 'Type your answer here...';
+                    input.className = 'w-full p-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 mb-4';
+                    
+                    const submitBtn = createButton('Submit Answer', 'fib_submit');
+                    submitBtn.id = 'submit-fib-btn';
+                    submitBtn.onclick = () => checkAnswer(input.value);
+
+                    answerOptionsEl.appendChild(input);
+                    answerOptionsEl.appendChild(submitBtn);
+                    break;
+            }
+        }
+
+        function createButton(text, type) {
+            const button = document.createElement('button');
+            button.textContent = text;
+            button.className = 'answer-btn w-full text-left bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg';
+            
+            if (type === 'mc' || type === 'tf') {
+                button.onclick = () => checkAnswer(text, button);
+            }
+            return button;
+        }
+
+        function checkAnswer(selectedAnswer, button = null) {
+            if (answered) return;
+            answered = true;
+
+            const q = currentQuizData[currentQuestionIndex];
+            let isCorrect = false;
+            let correctAnswer = q.answer;
+
+            // Normalize user and correct answers for case-insensitive checking
+            const userAnswer = typeof selectedAnswer === 'string' ? selectedAnswer.trim().toUpperCase() : '';
+            const correctText = typeof correctAnswer === 'string' ? correctAnswer.trim().toUpperCase() : correctAnswer.toString().toUpperCase();
+            
+            // Check logic for different types
+            if (q.type === 'mc' || q.type === 'tf') {
+                isCorrect = (userAnswer === correctText);
+            } else if (q.type === 'fib') {
+                isCorrect = (userAnswer === correctText);
+                
+                // Disable input and button
+                document.getElementById('fillInBlankInput').disabled = true;
+                document.getElementById('submit-fib-btn').disabled = true;
+            }
+
+            // --- UI Feedback (Updated for visibility and correct answer display) ---
+            if (isCorrect) {
+                score++;
+                feedbackEl.textContent = '✅ Correct!';
+                feedbackEl.className = 'text-base font-bold text-green-700';
+            } else {
+                // EXPLICITLY show the correct answer when wrong.
+                feedbackEl.textContent = `❌ Incorrect. The correct answer was: ${correctAnswer}.`;
+                feedbackEl.className = 'text-base font-bold text-red-700';
+            }
+            // -----------------------------------------------------------------------
+
+            // Apply styles to buttons (MC/TF)
+            if (q.type === 'mc' || q.type === 'tf') {
+                document.querySelectorAll('.answer-btn').forEach(btn => {
+                    btn.disabled = true;
+                    const btnText = btn.textContent.trim().toUpperCase();
+                    if (btnText === correctText) {
+                        btn.classList.add('correct');
+                    } else if (btn === button) {
+                        btn.classList.add('incorrect');
+                    }
+                });
+            } else if (q.type === 'fib') {
+                // Highlight FIB input or show correct answer clearly
+                const input = document.getElementById('fillInBlankInput');
+                input.classList.add(isCorrect ? 'correct' : 'incorrect');
+            }
+
+            scoreEl.textContent = `Score: ${score}`;
+            // Enable next button with color change
+            nextButtonEl.classList.remove('bg-gray-400');
+            nextButtonEl.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+            nextButtonEl.disabled = false;
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            loadQuestion();
+        }
+
+        function showResults() {
+            // Hide game, show results
+            quizGameEl.classList.add('hidden');
+            resultsScreenEl.classList.remove('hidden');
+
+            const finalScoreEl = document.getElementById('final-score');
+            const totalQuestionsEl = document.getElementById('total-questions');
+            const resultMessageEl = document.getElementById('result-message');
+            
+            finalScoreEl.textContent = score;
+            totalQuestionsEl.textContent = totalQuestions;
+
+            const percentage = (score / totalQuestions) * 100;
+
+            if (percentage >= 80) {
+                resultMessageEl.textContent = 'Excellent! You clearly mastered the material.';
+                resultMessageEl.classList.add('text-green-600');
+                resultMessageEl.classList.remove('text-yellow-600', 'text-red-600');
+            } else if (percentage >= 50) {
+                resultMessageEl.textContent = 'Good job! Review the incorrect answers for better performance next time.';
+                resultMessageEl.classList.add('text-yellow-600');
+                resultMessageEl.classList.remove('text-green-600', 'text-red-600');
+            } else {
+                resultMessageEl.textContent = 'Keep studying! A good review of the concepts is needed.';
+                resultMessageEl.classList.add('text-red-600');
+                resultMessageEl.classList.remove('text-green-600', 'text-yellow-600');
+            }
+        }
+    </script>
+</body>
+</html>
